@@ -9,7 +9,9 @@ const js = require("esbuild").buildSync({
   resolveExtensions: [".web.js", ".js", ".jsx", ".json"],
   define: {
     "process.env.NODE_ENV": '"production"',
-    "process.env.EXPO_PUBLIC_API_URL": '""',
+    "process.env.EXPO_PUBLIC_API_URL": JSON.stringify(
+      process.env.EXPO_PUBLIC_API_URL || "",
+    ),
     __DEV__: "false",
   },
 }).outputFiles[0].text;

@@ -255,15 +255,25 @@ async function create(memory = false) {
   return { app: await build(db), db };
 }
 module.exports = create;
-if (require.main === module)
-  create().then(({ app, db }) => {
-    const clean = () =>
-      db
-        .query(
-          "delete from presence where updated<now()-interval '15 seconds'; delete from sessions where expires<now(); delete from posts where expires<now()",
-        )
-        .catch((e) => console.error(e.code));
+if (require.main === module) {
+  if (typeof process.loadEnvFile === "function" && fs.existsSync(__dirname + "/.env")) {
+    process.loadEnvFile(__dirname + "/.env");
+  }
+  const useMemory = process.env.USE_MEMORY_DB === "1";
+  const port = Number(process.env.PORT) || 3000;
+  const host = process.env.HOST || "0.0.0.0";
+  create(useMemory).then(({ app, db }) => {
+    const clean = async () => {
+      try {
+        await db.query("delete from presence where updated<now()-interval '15 seconds'");
+        await db.query("delete from sessions where expires<now()");
+        await db.query("delete from posts where expires<now()");
+      } catch (e) {
+        console.error(e.code || e.message);
+      }
+    };
     clean();
     setInterval(clean, 60000).unref();
-    app.listen(3000, "0.0.0.0", () => console.log("Nojobless :3000"));
+    app.listen(port, host, () => console.log(`Nojobless :${port}`));
   });
+}

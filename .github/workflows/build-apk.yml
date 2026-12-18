@@ -1,0 +1,114 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - "android-test/**"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+
+env:
+  EXPO_PUBLIC_API_URL: https://s.uika-bogor.ac.id/nojobless
+
+jobs:
+  build-expo-arm64:
+    name: Build Expo APK (arm64-v8a)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - run: npm ci
+      - run: node geo.test.mjs
+
+      - name: Prebuild Android (Expo)
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        run: npx expo prebuild --platform android --non-interactive
+
+      - name: Optimasi ukuran APK (khusus arm64-v8a + R8 minify)
+        run: |
+          {
+            echo ""
+            echo "reactNativeArchitectures=arm64-v8a"
+            echo "android.enableProguardInReleaseBuilds=true"
+            echo "android.enableShrinkResourcesInReleaseBuilds=true"
+          } >> android/gradle.properties
+
+      - name: Build Release APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Upload Expo APK (arm64-v8a)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nojobless-expo-arm64-v8a
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+  build-hybrid-apk:
+    name: Build Hybrid APK (Ukuran Super Kecil)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 35 & Build Tools 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build HTML bundle
+        working-directory: mobile
+        run: |
+          npm ci
+          node build.cjs
+
+      - name: Siapkan keystore & build APK
+        run: |
+          KS_PATH="/tmp/nojobless-ci.jks"
+          KS_PASS="nojobless-ci-pass"
+          keytool -genkeypair -v -keystore "$KS_PATH" -alias nojobless \
+            -keyalg RSA -keysize 2048 -validity 3650 \
+            -storepass "$KS_PASS" -keypass "$KS_PASS" \
+            -dname "CN=Nojobless,O=UIKA,C=ID"
+          export BT="$ANDROID_HOME/build-tools/35.0.0"
+          export JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          export KS="$KS_PATH"
+          export KSPASS="$KS_PASS"
+          bash android-test/build.sh
+          ls -lh ../Nojobless.apk
+
+      - name: Upload Hybrid APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nojobless-hybrid-apk
+          path: ../Nojobless.apk
+          if-no-files-found: error
