@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState } from "react";
 import { Text } from "react-native";
 import glyphs from "@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Feather.json";
+import { rotation } from "./geo";
 import L from "leaflet";
 export function Icon({ name, size, color }) {
   return (
@@ -44,6 +45,30 @@ export function Camera({ onMatrix }) {
       stream;
     window.poseNJ = onMatrix;
     bridge?.motion(true);
+    const pose = (e) => {
+      if (
+        e.alpha == null ||
+        e.beta == null ||
+        e.gamma == null ||
+        !(e.absolute || e.webkitCompassHeading != null)
+      )
+        return;
+      const rad = Math.PI / 180;
+      onMatrix(
+        rotation({
+          alpha:
+            (e.webkitCompassHeading != null
+              ? -e.webkitCompassHeading
+              : e.alpha) * rad,
+          beta: e.beta * rad,
+          gamma: e.gamma * rad,
+        }),
+      );
+    };
+    if (!bridge) {
+      window.addEventListener("deviceorientationabsolute", pose);
+      window.addEventListener("deviceorientation", pose);
+    }
     async function start() {
       try {
         const s = await navigator.mediaDevices.getUserMedia({
@@ -71,6 +96,8 @@ export function Camera({ onMatrix }) {
     else start();
     return () => {
       ended = true;
+      window.removeEventListener("deviceorientationabsolute", pose);
+      window.removeEventListener("deviceorientation", pose);
       window.poseNJ = null;
       window.camNJ = null;
       bridge?.motion(false);
@@ -92,13 +119,13 @@ export function Camera({ onMatrix }) {
     </>
   );
 }
-export function MapPanel({ pos, items, select }) {
+export function MapPanel({ tracking, pos, items, select }) {
   const el = useRef(),
     map = useRef();
   useEffect(() => {
     const m = (map.current = L.map(el.current, { zoomControl: false }).setView(
       [pos.lat, pos.lon],
-      15,
+      tracking ? 17 : 15,
     ));
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
@@ -112,9 +139,10 @@ export function MapPanel({ pos, items, select }) {
     };
   }, []);
   useEffect(() => {
+    if (tracking) map.current.panTo([pos.lat, pos.lon], { animate: false });
     const g = L.layerGroup().addTo(map.current);
     L.circle([pos.lat, pos.lon], {
-      radius: 1000,
+      radius: tracking ? 100 : 1000,
       color: "#008773",
       weight: 1,
       fillOpacity: 0.05,

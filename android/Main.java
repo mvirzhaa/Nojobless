@@ -1,4 +1,4 @@
-package id.nojobless.pilot;
+package id.nojobless.live;
 import android.app.Activity;
 import android.os.*;
 import android.webkit.*;
@@ -29,7 +29,7 @@ public class Main extends Activity implements SensorEventListener,LocationListen
   web.getSettings().setAllowFileAccess(false);
   web.getSettings().setAllowContentAccess(false);
   web.getSettings().setMediaPlaybackRequiresUserGesture(false);
-  web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" NojoblessPilot/0.1");
+  web.getSettings().setUserAgentString(web.getSettings().getUserAgentString()+" NojoblessLive/1.0");
   web.addJavascriptInterface(new Bridge(),"NativeNJ");
   web.setWebViewClient(new WebViewClient(){
    public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;}
@@ -50,6 +50,8 @@ public class Main extends Activity implements SensorEventListener,LocationListen
   web.loadUrl(HOST+"/");
  }
  public class Bridge {
+  @JavascriptInterface public String server(){return getSharedPreferences("nj",0).getString("server","");}
+  @JavascriptInterface public void remember(String url){if(url.startsWith("https://"))getSharedPreferences("nj",0).edit().putString("server",url).apply();}
   @JavascriptInterface public void minimize(){runOnUiThread(()->moveTaskToBack(true));}
   @JavascriptInterface public void camera(){runOnUiThread(()->{
    if(checkSelfPermission(permission.CAMERA)!=0)requestPermissions(new String[]{permission.CAMERA},20);

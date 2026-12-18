@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - "mobile/**"
-      - "android-test/**"
+      - "android/**"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
 
@@ -106,8 +106,8 @@ jobs:
           export JAR="$ANDROID_HOME/platforms/android-35/android.jar"
           export KS="$KS_PATH"
           export KSPASS="$KS_PASS"
-          bash android-test/build.sh
-          cp ../Nojobless.apk Nojobless-hybrid.apk
+          bash android/build.sh
+          cp ../Nojobless_Live.apk Nojobless-hybrid.apk
           ls -lh Nojobless-hybrid.apk
 
       - name: Upload Hybrid APK

@@ -1,0 +1,21 @@
+[Unit]
+Description=Nojobless API and web
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=nojobless
+Group=nojobless
+WorkingDirectory=/opt/nojobless/server
+EnvironmentFile=/etc/nojobless.env
+ExecStart=/usr/bin/node /opt/nojobless/server/index.js
+Restart=on-failure
+RestartSec=4
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

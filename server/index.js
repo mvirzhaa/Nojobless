@@ -37,6 +37,9 @@ async function build(db) {
   if (process.env.ONE_PROXY === "1") app.set("trust proxy", 1);
   app.use((req, res, next) => {
     res.set({
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
       "Access-Control-Allow-Origin": "https://app.nojobless.invalid",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -48,6 +51,7 @@ async function build(db) {
     express.json({ limit: "12kb" }),
     rateLimit({ windowMs: 60000, limit: 180 }),
   );
+  app.get("/", (req, res) => res.sendFile(__dirname + "/public/index.html"));
   app.get("/health", async (req, res) =>
     res.json((await q("select true as ok"))[0]),
   );
@@ -56,6 +60,14 @@ async function build(db) {
     rateLimit({ windowMs: 60000, limit: 15 }),
     async (req, res) => {
       const signup = req.path === "/register";
+      if (
+        signup &&
+        process.env.INVITE_CODE &&
+        req.body?.invite !== process.env.INVITE_CODE
+      )
+        return res
+          .status(403)
+          .json({ error: "Kode undangan tidak sesuai. Hubungi pengelola." });
       const { name, email, password } = (
         signup ? account.extend({ name: str(45) }) : account
       ).parse(req.body);
@@ -137,11 +149,23 @@ async function build(db) {
     const p = fix.parse(b.pos);
     if (p.accuracy > 35)
       return { error: "Ketelitian GPS perlu 35 m atau lebih baik." };
+    const viewer = b.viewer == null ? null : id.parse(b.viewer);
+    if (
+      viewer &&
+      !(
+        await q(
+          "select 1 from messages where (sender=$1 and recipient=$2) or (sender=$2 and recipient=$1) limit 1",
+          uid,
+          viewer,
+        )
+      ).length
+    )
+      return { error: "Penerima belum terhubung melalui chat." };
     const row = await q(
-      `insert into presence(uid,post,lat,lon,alt,accuracy,vertical)
-   select $1,id,$3,$4,$5,$6,$7 from posts where owner=$1 and id=$2 and expires>now()
+      `insert into presence(uid,post,lat,lon,alt,accuracy,vertical,viewer)
+   select $1,id,$3,$4,$5,$6,$7,$8 from posts where owner=$1 and id=$2 and expires>now()
    on conflict(uid) do update set post=excluded.post,lat=excluded.lat,lon=excluded.lon,alt=excluded.alt,
-   accuracy=excluded.accuracy,vertical=excluded.vertical,updated=now() returning post`,
+   accuracy=excluded.accuracy,vertical=excluded.vertical,viewer=excluded.viewer,updated=now() returning post`,
       uid,
       id.parse(b.id),
       p.lat,
@@ -149,6 +173,7 @@ async function build(db) {
       p.alt,
       p.accuracy,
       p.vertical,
+      viewer,
     );
     return row.length ? { ok: true } : { error: "Publikasi sudah berakhir." };
   });
@@ -158,7 +183,7 @@ async function build(db) {
     return q(
       `select ${fields},l.lat,l.lon,l.alt,l.accuracy,l.vertical,l.updated,
    meters(l.lat,l.lon,$2,$3) as distance ${join} join presence l on l.post=p.id and l.uid=p.owner
-   where ${visible} and l.uid<>$1 and l.updated>now()-interval '15 seconds'
+   where ${visible} and (l.viewer is null or l.viewer=$1) and l.uid<>$1 and l.updated>now()-interval '15 seconds'
    and meters(l.lat,l.lon,$2,$3)<=100 order by distance limit 40`,
       uid,
       p.lat,
@@ -171,7 +196,7 @@ async function build(db) {
       `select ${fields},round(lat*1000)/1000 as lat,round(lon*1000)/1000 as lon,
   ceil(meters(lat,lon,$2,$3)/100)*100 as distance,
   (kind='Butuh' and owner<>$1 and exists(select 1 from posts s where s.owner=$1 and s.kind='Jasa' and s.expires>now() and s.category=p.category and meters(s.lat,s.lon,p.lat,p.lon)<=1000)) as matched
-  ${join} where ${visible} and (owner=$1 or ($2::float8 is not null and meters(lat,lon,$2,$3)<=1000)) order by p.id desc`,
+  ${join} where ${visible} and (owner=$1 or ($2::float8 is not null and meters(lat,lon,$2,$3)<=1000)) order by p.id desc limit 300`,
       uid,
       pos?.lat ?? null,
       pos?.lon ?? null,
@@ -234,15 +259,13 @@ async function build(db) {
     const conflict = e.code === "23505",
       bad = e instanceof z.ZodError || e.status === 400;
     if (!bad && !conflict) console.error(e.code || e.name);
-    res
-      .status(conflict ? 409 : bad ? 400 : 500)
-      .json({
-        error: conflict
-          ? "Email telah terdaftar."
-          : bad
-            ? "Periksa isian, email dan panjang kata sandi (minimal 8 karakter)."
-            : "Permintaan gagal.",
-      });
+    res.status(conflict ? 409 : bad ? 400 : 500).json({
+      error: conflict
+        ? "Email telah terdaftar."
+        : bad
+          ? "Periksa isian, email dan panjang kata sandi (minimal 8 karakter)."
+          : "Permintaan gagal.",
+    });
   });
   return app;
 }
@@ -260,11 +283,10 @@ if (require.main === module) {
     process.loadEnvFile(__dirname + "/.env");
   }
   const useMemory = process.env.USE_MEMORY_DB === "1";
-  const port = Number(process.env.PORT) || 3000;
-  const host = process.env.HOST || "0.0.0.0";
   create(useMemory).then(({ app, db }) => {
     const clean = async () => {
       try {
+        await db.query("delete from messages where sent<now()-interval '90 days'");
         await db.query("delete from presence where updated<now()-interval '15 seconds'");
         await db.query("delete from sessions where expires<now()");
         await db.query("delete from posts where expires<now()");
@@ -274,6 +296,10 @@ if (require.main === module) {
     };
     clean();
     setInterval(clean, 60000).unref();
-    app.listen(port, host, () => console.log(`Nojobless :${port}`));
+    app.listen(
+      Number(process.env.PORT || 3000),
+      process.env.BIND || "127.0.0.1",
+      () => console.log("Nojobless", process.env.PORT || 3000),
+    );
   });
 }

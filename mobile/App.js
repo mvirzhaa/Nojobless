@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { gps, Camera, Icon, MapPanel, save, restore } from "./device";
-import { rotation, project } from "./geo";
+import { project } from "./geo";
 
 const ink = "#122f31",
   teal = "#007864",
@@ -36,95 +36,7 @@ const cats = [
   "Guru privat",
   "Lainnya",
 ];
-const origin = { lat: -6.56, lon: 106.8, alt: 220, accuracy: 4, vertical: 2 };
-const sample = [
-  [
-    "Alya Pratiwi",
-    "Jasa",
-    "Fotografer",
-    "Foto wisuda & acara",
-    "Rp250.000 / sesi",
-    180,
-    "camera",
-    60,
-    34,
-  ],
-  [
-    "Raka Putra",
-    "Butuh",
-    "Tukang kebun",
-    "Tukang kebun harian",
-    "Rp150.000 / hari",
-    320,
-    "sun",
-    25,
-    55,
-  ],
-  [
-    "Nisa Amalia",
-    "Produk",
-    "Katering",
-    "Paket nasi rumahan",
-    "Rp25.000 / kotak",
-    470,
-    "shopping-bag",
-    82,
-    65,
-  ],
-  [
-    "Yudi Hadi",
-    "Jasa",
-    "Tukang kebun",
-    "Perawatan taman",
-    "Rp100.000 / kunjungan",
-    610,
-    "scissors",
-    42,
-    76,
-  ],
-  [
-    "Devi Lestari",
-    "Butuh",
-    "Fotografer",
-    "Foto produk kopi",
-    "Rp300.000 / sesi",
-    820,
-    "camera",
-    12,
-    25,
-  ],
-  [
-    "Ilham R.",
-    "Jasa",
-    "Desain grafis",
-    "Desain logo UMKM",
-    "Rp350.000",
-    930,
-    "pen-tool",
-    74,
-    15,
-  ],
-].map(([name, kind, category, title, price, distance, icon, x, y], i) => ({
-  id: i + 1,
-  owner: i + 1,
-  name,
-  kind,
-  category,
-  title,
-  price,
-  distance,
-  icon,
-  x,
-  y,
-  detail: [
-    "Termasuk 15 foto edit dan semua file asli. Tersedia akhir pekan.",
-    "Butuh bantuan memangkas rumput dan merapikan tanaman pada Sabtu pagi.",
-    "Pesan minimal lima kotak, bisa antar sekitar kampus.",
-    "Menerima perawatan tanaman dan pemangkasan rutin.",
-    "Butuh 10 foto untuk katalog kedai.",
-    "Termasuk file vektor dan dua revisi.",
-  ][i],
-}));
+
 const row = { flexDirection: "row", alignItems: "center", gap: 10 },
   fill = { flex: 1 },
   pad = { padding: 18, gap: 14 },
@@ -251,119 +163,7 @@ function Card({ p, go }) {
     </P>
   );
 }
-function Sketch({ items, select }) {
-  return (
-    <V style={{ flex: 1, overflow: "hidden", backgroundColor: "#e0e9df" }}>
-      {[
-        [-8, 5, 44, 39],
-        [54, 53, 26, 60],
-        [86, -10, 30, 65],
-      ].map(([x, y, w, h], i) => (
-        <V
-          key={i}
-          style={{
-            position: "absolute",
-            left: x + "%",
-            top: y + "%",
-            width: w + "%",
-            height: h + "%",
-            backgroundColor: "#badfc7",
-            borderRadius: 35,
-            transform: [{ rotate: "-18deg" }],
-          }}
-        />
-      ))}
-      {[-38, -19, 4, 29, 56, 79, 108].map((x, i) => (
-        <V
-          key={i}
-          style={{
-            position: "absolute",
-            width: i === 4 ? 13 : 5,
-            height: "210%",
-            top: "-50%",
-            left: x + "%",
-            backgroundColor: i === 4 ? "#a9d7ec" : "#fffdf7",
-            transform: [{ rotate: i === 4 ? "23deg" : "-22deg" }],
-          }}
-        />
-      ))}
-      {[12, 39, 66, 87].map((y, i) => (
-        <V
-          key={i}
-          style={{
-            position: "absolute",
-            height: i === 1 ? 11 : 5,
-            width: "160%",
-            top: y + "%",
-            left: "-30%",
-            backgroundColor: "#fffdf7",
-            transform: [{ rotate: "-14deg" }],
-          }}
-        />
-      ))}
-      <V
-        style={{
-          position: "absolute",
-          width: 290,
-          height: 290,
-          top: "50%",
-          left: "50%",
-          margin: -145,
-          borderRadius: 145,
-          borderWidth: 1,
-          borderColor: "#00816f55",
-          backgroundColor: "#00816f08",
-        }}
-      />
-      <T
-        style={{
-          position: "absolute",
-          top: "16%",
-          left: "27%",
-          letterSpacing: 1,
-        }}
-        s={10}
-        c={muted}
-        b
-      >
-        BOGOR
-      </T>
-      <V
-        style={{
-          position: "absolute",
-          left: "50%",
-          top: "50%",
-          margin: -11,
-          width: 22,
-          height: 22,
-          borderRadius: 11,
-          borderColor: white,
-          borderWidth: 4,
-          backgroundColor: "#3277ff",
-        }}
-      />
-      {items.map((p) => (
-        <P
-          key={p.id}
-          onPress={() => select(p)}
-          style={{
-            position: "absolute",
-            left: p.x + "%",
-            top: p.y + "%",
-            margin: -19,
-            borderRadius: 22,
-            padding: 9,
-            backgroundColor: p.color,
-            borderColor: white,
-            borderWidth: 2,
-          }}
-        >
-          {I(p.icon || types[p.kind][1], white, 17)}
-        </P>
-      ))}
-    </V>
-  );
-}
+
 const blank = {
   custom: "",
   kind: "Jasa",
@@ -372,7 +172,7 @@ const blank = {
   price: "",
   title: "",
 };
-const demoUser = { id: 99, name: "Bima", demo: true };
+
 export default function App() {
   return (
     <SafeAreaProvider>
@@ -384,11 +184,11 @@ export default function App() {
   );
 }
 function Main() {
-  const [user, U] = state(demoUser),
+  const [user, U] = state(null),
     [screen, S] = state("Sekitar"),
-    [posts, F] = state(sample),
+    [posts, F] = state([]),
     [chats, C] = state([]),
-    [pos, G] = state(origin),
+    [pos, G] = state(null),
     [live, L] = state(null),
     [active, A] = state(true);
   const [filter, H] = state("Semua"),
@@ -400,7 +200,17 @@ function Main() {
     [form, J] = state(blank),
     [err, E] = state(""),
     [busy, K] = state(false);
-  const [server, R] = state(process.env.EXPO_PUBLIC_API_URL || ""),
+  const [server, R] = state(
+      process.env.EXPO_PUBLIC_API_URL ||
+        globalThis.NativeNJ?.server?.() ||
+        (Platform.OS === "web" &&
+        !globalThis.NativeNJ &&
+        location.protocol === "https:"
+          ? location.origin + location.pathname.replace(/\/+$/, "")
+          : ""),
+    ),
+    [invite, code] = state(""),
+    [recipient, choose] = state(null),
     [name, N] = state(""),
     [email, Y] = state(""),
     [pw, Z] = state(""),
@@ -408,25 +218,12 @@ function Main() {
     [people, targets] = state([]),
     [confirm, X] = state(""),
     [history, hist] = state([]);
-  const demo = user?.demo,
-    me = user?.id,
+  const me = user?.id,
     my = posts.filter((p) => p.owner === me),
-    threads = useRef({}),
     fixTime = useRef(0),
     scroll = useRef(),
     session = useRef(user);
-  const matches = posts.filter(
-    (p) =>
-      p.owner !== me &&
-      (demo
-        ? p.kind === "Butuh" &&
-          my.some(
-            (x) =>
-              x.kind === "Jasa" &&
-              x.category.toLowerCase() === p.category.toLowerCase(),
-          )
-        : p.matched),
-  );
+  const matches = posts.filter((p) => p.owner !== me && p.matched);
   const items = posts
     .filter(
       (p) =>
@@ -471,18 +268,19 @@ function Main() {
     };
     window.njResume = () => A(true);
     window.njBack = () => {
-      if (!user) switchUser(demoUser);
+      if (!user) window.NativeNJ?.minimize();
       else if (screen !== "Sekitar") back();
       else window.NativeNJ?.minimize();
     };
   });
   function detail(p) {
+    choose(null);
     D(p);
     go("Detail");
   }
   function open(p) {
     B(p);
-    M(demo ? threads.current[p.owner] || [] : []);
+    M([]);
     W("");
     go("Chat");
   }
@@ -490,23 +288,33 @@ function Main() {
     const controller = new AbortController(),
       timer = setTimeout(() => controller.abort(), 10000);
     try {
-      const res = await fetch(
-        (who?.server || server.trim().replace(/\/+$/, "")) + "/" + path,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + (who?.token || ""),
-          },
-          body: JSON.stringify(data),
-          signal: controller.signal,
+      const host = who?.server || server.trim().replace(/\/+$/, "");
+      const res = await fetch(host + "/" + path, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + (who?.token || ""),
         },
-      );
+        body: JSON.stringify(data),
+        signal: controller.signal,
+      });
+      if (res.status === 401 && who && session.current === who)
+        switchUser(null);
       if (res.status === 429)
         throw Error("Terlalu banyak permintaan. Tunggu sebentar.");
       const r = await res.json();
       if (r.error || !res.ok) throw Error(r.error || "Gagal terhubung.");
       return r;
+    } catch (e) {
+      if (
+        e.name === "AbortError" ||
+        e instanceof TypeError ||
+        e instanceof SyntaxError
+      )
+        throw Error(
+          "Tidak dapat menghubungi Nojobless. Periksa internet dan alamat HTTPS server.",
+        );
+      throw e;
     } finally {
       clearTimeout(timer);
     }
@@ -524,41 +332,53 @@ function Main() {
     }
   }
   function switchUser(u) {
+    choose(null);
     session.current = u;
     U(u);
     L(null);
-    G(u?.demo ? origin : null);
+    G(null);
     fixTime.current = 0;
-    F(u?.demo ? sample : []);
+    F([]);
     C([]);
     J(blank);
     Q("");
     H("Semua");
     Z("");
-    threads.current = {};
+    M([]);
+    D(null);
+    B(null);
+    W("");
     targets([]);
     go("Sekitar");
-    save(u?.demo ? null : u).catch(() =>
-      E("Sesi hanya tersimpan selama aplikasi terbuka."),
-    );
+    save(u).catch(() => E("Sesi hanya tersimpan selama aplikasi terbuka."));
   }
   effect(() => {
     restore()
       .then((u) => {
-        if (u && session.current === demoUser) {
+        if (u && session.current === null) {
           R(u.server);
           switchUser(u);
         }
       })
       .catch(() => {});
+    const visible = () => {
+      A(!document.hidden);
+      if (document.hidden) L(null);
+    };
+    if (Platform.OS === "web")
+      document.addEventListener("visibilitychange", visible);
     const sub = AppState.addEventListener("change", (v) => {
       A(v === "active");
       if (v !== "active") L(null);
     });
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      if (Platform.OS === "web")
+        document.removeEventListener("visibilitychange", visible);
+    };
   }, []);
   effect(() => {
-    if (!user || demo || !active) return;
+    if (!user || !active) return;
     let dead = false,
       stop;
     gps(
@@ -578,7 +398,7 @@ function Main() {
     };
   }, [user, active]);
   effect(() => {
-    if (demo || !user) return;
+    if (!user) return;
     const t = setInterval(() => {
       if (Date.now() - fixTime.current > 20000) {
         G(null);
@@ -599,7 +419,7 @@ function Main() {
     }
   }
   effect(() => {
-    if (!user || demo || !active) return;
+    if (!user || !active) return;
     let dead = false,
       timer;
     async function poll() {
@@ -633,14 +453,14 @@ function Main() {
     };
   }, [user, active, screen, !!pos]);
   effect(() => {
-    if (!live || demo) return;
+    if (!live) return;
     let dead = false,
       timer;
     async function send() {
       try {
         const p = fresh();
         if (!p) throw Error("GPS tidak mutakhir. Berbagi dihentikan.");
-        await api("live", { pos: p, id: live });
+        await api("live", { pos: p, id: live.id, viewer: live.viewer });
         if (!dead) timer = setTimeout(send, 4000);
       } catch (e) {
         if (!dead) {
@@ -677,11 +497,15 @@ function Main() {
           {newUser ? "Buat akun" : "Masuk ke akun"}
         </T>
         <T c={muted}>
-          Gunakan alamat HTTPS server Nojobless milik Anda. Lokasi digunakan
-          saat aplikasi terbuka.
+          Gunakan alamat HTTPS resmi dari pengelola. Lokasi digunakan untuk
+          mencari publikasi terdekat saat aplikasi terbuka. Anda mengatur siapa
+          yang dapat melihat posisi langsung.
+        </T>
+        <T b s={12} c={teal}>
+          SERVER NOJOBLESS
         </T>
         <Field
-          h="https://server-anda"
+          h="https://alamat-server"
           v={server}
           set={R}
           autoCapitalize="none"
@@ -700,18 +524,31 @@ function Main() {
           set={Z}
           secureTextEntry
         />
+        {newUser && (
+          <Field
+            h="Kode undangan (jika diwajibkan)"
+            v={invite}
+            set={code}
+            autoCapitalize="none"
+          />
+        )}
         {error}
         <Btn
           label={busy ? "Menghubungkan…" : newUser ? "Daftar" : "Masuk"}
           go={() =>
             run(async () => {
-              if (!/^https:\/\/[^/]+/i.test(server.trim()))
+              if (
+                !/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?\/?$/i.test(server.trim())
+              )
                 throw Error("Masukkan URL HTTPS server.");
               const u = await api(newUser ? "register" : "login", {
                 name,
                 email,
                 password: pw,
+                invite,
               });
+              globalThis.NativeNJ?.remember?.(server.trim());
+              code("");
               switchUser({ ...u, server: server.trim().replace(/\/+$/, "") });
             })
           }
@@ -721,7 +558,6 @@ function Main() {
           label={newUser ? "Sudah punya akun? Masuk" : "Daftar akun baru"}
           go={() => signup(!newUser)}
         />
-        <Btn light label="Coba demo lokal" go={() => switchUser(demoUser)} />
       </Scroll>
     );
   const home = screen === "Sekitar",
@@ -745,9 +581,7 @@ function Main() {
         backgroundColor: mint,
       }}
     >
-      {demo ? (
-        <Sketch items={items} select={detail} />
-      ) : pos ? (
+      {pos ? (
         <MapPanel pos={pos} items={items} select={detail} />
       ) : (
         <T style={{ padding: 18 }}>Menunggu lokasi GPS…</T>
@@ -763,7 +597,7 @@ function Main() {
         }}
       >
         <T s={11} b>
-          {demo ? "Peta simulasi" : "Area perkiraan"} · 1 km
+          Area perkiraan · 1 km
         </T>
       </V>
       {!map && (
@@ -805,11 +639,9 @@ function Main() {
               Nojobless
             </T>
             <T s={12} c={muted}>
-              {demo
-                ? "Bogor · Demo lokal"
-                : pos
-                  ? "Sekitar saya · GPS ±" + Math.round(pos.accuracy) + " m"
-                  : "Mencari lokasi…"}
+              {pos
+                ? "Sekitar saya · GPS ±" + Math.round(pos.accuracy) + " m"
+                : "Mencari lokasi…"}
             </T>
           </V>
           <Btn
@@ -827,11 +659,6 @@ function Main() {
           <T b s={20} style={fill}>
             {chat ? peer.name : screen}
           </T>
-          {demo && (
-            <T b s={11} c={teal}>
-              DEMO
-            </T>
-          )}
         </>
       )}
     </V>
@@ -893,12 +720,12 @@ function Main() {
           style={{ backgroundColor: mint, padding: 10 }}
         >
           <T c={teal} b s={13}>
-            {demo ? "Simulasi • " : ""}Lokasi AR aktif · Ketuk untuk berhenti
+            AR aktif · {live.name || "Semua dalam 100 m"} · Ketuk untuk berhenti
           </T>
         </P>
       )}
       {scan ? (
-        <Radar {...{ demo, pos, people, detail, active }} />
+        <Radar {...{ pos, people, detail, active }} />
       ) : chat ? (
         <>
           <Scroll
@@ -907,9 +734,7 @@ function Main() {
             onContentSizeChange={() => scroll.current?.scrollToEnd()}
           >
             <T c={muted}>
-              {demo
-                ? "Simulasi lokal. Pesan tidak dikirim."
-                : "Pastikan nama penerima benar. Hindari berbagi PIN atau kode OTP."}
+              Pastikan nama penerima benar. Hindari berbagi PIN atau kode OTP.
             </T>
             {messages.map((m) => (
               <V
@@ -942,27 +767,14 @@ function Main() {
               go={() =>
                 run(async () => {
                   if (!draft.trim()) return;
-                  if (demo) {
-                    const last = {
-                      id: Date.now(),
+
+                  M(
+                    await api("chat", {
+                      owner: peer.owner,
+                      post: peer.kind ? peer.id : null,
                       body: draft,
-                      sender: me,
-                      sent: new Date().toISOString(),
-                    };
-                    threads.current[peer.owner] = [...messages, last];
-                    M(threads.current[peer.owner]);
-                    C([
-                      { ...peer, ...last },
-                      ...chats.filter((c) => c.owner !== peer.owner),
-                    ]);
-                  } else
-                    M(
-                      await api("chat", {
-                        owner: peer.owner,
-                        post: peer.kind ? peer.id : null,
-                        body: draft,
-                      }),
-                    );
+                    }),
+                  );
                   W("");
                 })
               }
@@ -1096,22 +908,14 @@ function Main() {
                       !form.price.trim()
                     )
                       throw Error("Lengkapi semua kolom.");
-                    if (demo)
-                      F([
-                        {
-                          ...form,
-                          category,
-                          owner: me,
-                          name: user.name,
-                          id: Date.now(),
-                        },
-                        ...posts,
-                      ]);
-                    else {
-                      if (!fresh()) throw Error("Tunggu sinyal lokasi.");
-                      await api("publish", { ...form, category, ...fresh() });
-                      await feed();
-                    }
+
+                    if (!fresh() || fresh().accuracy > 100)
+                      throw Error(
+                        "Tunggu GPS hingga akurasi lebih baik dari 100 m.",
+                      );
+                    await api("publish", { ...form, category, ...fresh() });
+                    await feed();
+
                     J(blank);
                     go("Profil");
                   })
@@ -1125,19 +929,15 @@ function Main() {
                 <T s={23} b>
                   {user.name}
                 </T>
-                <T c={muted}>
-                  {demo
-                    ? "Data contoh tersimpan sementara. Gunakan APK atau aplikasi Expo untuk terhubung ke server."
-                    : user.server}
-                </T>
-                {(!demo || Platform.OS !== "web" || !!window.NativeNJ) && (
+                <T c={muted}>{user.server.split("#")[0]}</T>
+                {user && (
                   <Btn
-                    label={demo ? "Hubungkan server / daftar" : "Keluar"}
+                    label="Keluar"
                     icon="log-in"
                     go={() =>
                       run(async () => {
                         try {
-                          if (!demo) await api("logout");
+                          await api("logout");
                         } finally {
                           switchUser(null);
                         }
@@ -1221,20 +1021,59 @@ function Main() {
               {item.owner === me ? (
                 <>
                   <T c={muted}>
-                    Saat AR aktif, akun di sekitar (100 m) dapat memperoleh
-                    koordinat tepat dan ketinggian HP Anda. Berhenti saat
-                    aplikasi masuk latar belakang. Sinyal terakhir kedaluwarsa
+                    Saat berbagi, penerima dalam 100 m bisa melihat koordinat
+                    presisi dan ketinggian HP. GPS bisa dipalsukan. Berbagi
+                    berhenti saat aplikasi ditinggalkan. Sinyal kedaluwarsa
                     dalam 15 detik.
                   </T>
-                  <Btn
-                    icon="radio"
-                    label={
-                      live === item.id
-                        ? "Hentikan berbagi"
-                        : "Bagikan lokasi langsung untuk AR"
-                    }
-                    go={() => L(live === item.id ? null : item.id)}
-                  />
+                  {!live && (
+                    <>
+                      <T b>Siapa yang boleh melihat lokasi?</T>
+                      <Btn
+                        light={!recipient?.all}
+                        label="Semua akun dalam 100 m"
+                        go={() => choose({all:true})}
+                      />
+                      {chats.map((c) => (
+                        <Btn
+                          key={c.owner}
+                          light={recipient?.owner !== c.owner}
+                          label={"Hanya " + c.name + " · #" + c.owner}
+                          go={() => choose(c)}
+                        />
+                      ))}
+                      {!chats.length && (
+                        <T c={muted}>
+                          Untuk berbagi secara privat, mulai percakapan terlebih
+                          dahulu.
+                        </T>
+                      )}
+                    </>
+                  )}
+                  {(!live || live.id === item.id) && (
+                    <Btn
+                      icon="radio"
+                      label={
+                        live?.id === item.id
+                          ? "Hentikan berbagi"
+                          : "Bagikan lokasi langsung untuk AR"
+                      }
+                      go={() =>
+                        !live && !recipient ? E("Pilih penerima lokasi terlebih dahulu.") : L(
+                          live?.id === item.id
+                            ? null
+                            : {
+                                id: item.id,
+                                viewer: recipient?.owner || null,
+                                name: recipient?.name,
+                              },
+                        )
+                      }
+                    />
+                  )}
+                  {live && live.id !== item.id && (
+                    <T>Hentikan berbagi sebelumnya lewat pita hijau.</T>
+                  )}
                   <Btn
                     light
                     color={orange}
@@ -1242,8 +1081,8 @@ function Main() {
                     go={() =>
                       confirm
                         ? run(async () => {
-                            if (live === item.id) L(null);
-                            if (!demo) await api("remove", { id: item.id });
+                            if (live?.id === item.id) L(null);
+                            await api("remove", { id: item.id });
                             F(posts.filter((p) => p.id !== item.id));
                             back();
                           })
@@ -1269,8 +1108,7 @@ function Main() {
                     go={() =>
                       confirm
                         ? run(async () => {
-                            if (!demo)
-                              await api("block", { owner: item.owner });
+                            await api("block", { owner: item.owner });
                             F(posts.filter((p) => p.owner !== item.owner));
                             C(chats.filter((p) => p.owner !== item.owner));
                             go("Sekitar");
@@ -1288,16 +1126,58 @@ function Main() {
     </KeyboardAvoidingView>
   );
 }
-function Radar({ demo, pos, people, detail, active }) {
+function Radar({ pos, people, detail, active }) {
   const [matrix, set] = state(null),
     [size, resize] = state({}),
-    [turn, yaw] = state(0);
-  const m = demo
-    ? rotation({ alpha: turn, beta: Math.PI / 2, gamma: 0 })
-    : matrix;
-  const list = demo
-    ? [{ ...sample[0], ...origin, lat: origin.lat + 10 / 111195, distance: 10 }]
-    : people;
+    [tracking, toggle] = state(false);
+  const m = matrix,
+    list = people;
+  if (tracking)
+    return (
+      <V style={[fill, { padding: 12, gap: 10 }]}>
+        <Btn
+          label="Kembali ke kamera AR"
+          icon="camera"
+          go={() => toggle(false)}
+        />
+        <T b>Lokasi langsung · 100 m</T>
+        <T c={muted}>
+          {!pos
+            ? "Menunggu GPS"
+            : pos.accuracy > 35
+              ? "Sinyal GPS lemah"
+              : list.length +
+                " pengguna berbagi • Posisi saya biru • GPS ±" +
+                Math.round(pos.accuracy) +
+                " m"}
+        </T>
+        {pos && (
+          <MapPanel
+            tracking
+            pos={pos}
+            items={list.map((p) => ({ ...p, color: teal }))}
+            select={detail}
+          />
+        )}
+        <Scroll style={{ maxHeight: 155 }}>
+          {list.map((p) => (
+            <P
+              key={p.id}
+              onPress={() => detail(p)}
+              style={[box, { marginBottom: 5 }]}
+            >
+              <T b>
+                {p.name} · {Math.round(p.distance)} m · ±
+                {Math.round(p.accuracy)} m
+              </T>
+              <T>
+                {p.title} · {new Date(p.updated).toLocaleTimeString()}
+              </T>
+            </P>
+          ))}
+        </Scroll>
+      </V>
+    );
   const heading = m
     ? (Math.round((Math.atan2(-m[2], -m[5]) * 180) / Math.PI) + 360) % 360
     : "–";
@@ -1307,49 +1187,7 @@ function Radar({ demo, pos, people, detail, active }) {
         style={{ flex: 1, backgroundColor: "#193838", overflow: "hidden" }}
         onLayout={(e) => resize(e.nativeEvent.layout)}
       >
-        {demo ? (
-          <V style={[absolute, { backgroundColor: "#416964" }]}>
-            <V
-              style={{
-                position: "absolute",
-                top: "65%",
-                left: 0,
-                right: 0,
-                bottom: 0,
-                backgroundColor: "#30544d",
-              }}
-            />
-            <V
-              style={{
-                position: "absolute",
-                left: "50%",
-                top: "50%",
-                marginLeft: -23,
-                width: 46,
-                height: 46,
-                borderRadius: 24,
-                backgroundColor: "#d8b495",
-                transform: [{ translateX: turn * size.height * 0.78 || 0 }],
-              }}
-            />
-            <V
-              style={{
-                position: "absolute",
-                left: "50%",
-                top: "50%",
-                marginLeft: -54,
-                marginTop: 47,
-                width: 108,
-                height: 170,
-                borderRadius: 44,
-                backgroundColor: "#163436",
-                transform: [{ translateX: turn * size.height * 0.78 || 0 }],
-              }}
-            />
-          </V>
-        ) : (
-          active && <Camera onMatrix={set} />
-        )}
+        {active && <Camera onMatrix={set} />}
         <V
           pointerEvents="none"
           style={{
@@ -1362,7 +1200,7 @@ function Radar({ demo, pos, people, detail, active }) {
           }}
         >
           <T b c={white}>
-            {heading}° · GPS ±{Math.round(pos?.accuracy || 0)} m · {list.length}{" "}
+            {heading}° · {pos?"GPS ±"+Math.round(pos.accuracy)+" m":"Menunggu GPS"} · {list.length}{" "}
             aktif
           </T>
         </V>
@@ -1423,31 +1261,31 @@ function Radar({ demo, pos, people, detail, active }) {
           }}
         >
           <T c={white} s={13}>
-            {demo
-              ? "Simulasi • Ketuk label atau ubah arah."
-              : !pos
-                ? "Menunggu GPS…"
-                : pos.accuracy > 35
-                  ? "Sinyal GPS lemah. Coba di luar ruangan."
-                  : !m
-                    ? "Menunggu sensor orientasi…"
-                    : !list.length
-                      ? "Tidak ada pengguna AR aktif dalam 100 m."
-                      : "Arahkan kamera ke pengguna. Ketuk label untuk melihat profil."}
+            {!pos
+              ? "Menunggu GPS…"
+              : pos.accuracy > 35
+                ? "Sinyal GPS lemah. Coba di luar ruangan."
+                : !m
+                  ? "Menunggu sensor orientasi…"
+                  : !list.length
+                    ? "Tidak ada pengguna AR aktif dalam 100 m."
+                    : "Arahkan kamera ke pengguna. Ketuk label untuk melihat profil."}
           </T>
           <T c={mint} s={11}>
             Estimasi +1 m dari HP • Posisi dapat bergeser
           </T>
-          {demo && (
-            <V style={row}>
-              <Btn light icon="arrow-left" go={() => yaw(turn - 0.15)} />
-              <Btn style={fill} label="Lurus" go={() => yaw(0)} />
-              <Btn light icon="arrow-right" go={() => yaw(turn + 0.15)} />
-            </V>
-          )}
+          <Btn
+            light
+            label="Peta langsung"
+            icon="map"
+            go={() => {
+              set(null);
+              toggle(true);
+            }}
+          />
         </V>
       </V>
-      {!demo && list.length > 0 && (
+      {list.length > 0 && (
         <Scroll
           horizontal
           style={{ maxHeight: 58 }}

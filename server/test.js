@@ -60,9 +60,34 @@ test("Nojobless • dua akun dan lokasi", async (t) => {
   await call(b, "chat", { owner: a.id, post: id, body: "Halo" });
   assert.equal((await feed()).chats[0].body, "Halo");
   assert.equal((await call(a, "chat", { owner: b.id, body: "Hai" })).length, 2);
+  const c = await reg("Sari");
+  assert.ok((await call(a, "live", { id, pos, viewer: b.id })).ok);
+  assert.equal((await radar()).length, 1);
+  assert.equal((await call(c, "radar", { pos })).length, 0);
+  assert.ok((await call(c, "live", { id, pos })).error);
+  assert.ok(
+    (await call(a, "live", { id, pos: { ...pos, accuracy: 45 } })).error,
+  );
+  await db.query("update presence set updated=now()-interval '16 seconds'");
+  assert.equal((await radar()).length, 0);
+  await call(a, "live", { id, pos });
   await call(a, "block", { owner: b.id });
   assert.ok((await call(b, "chat", { owner: a.id, body: "tes" })).error);
   assert.equal((await feed()).posts.length, 1);
+  assert.equal((await radar()).length, 0);
   await call(a, "logout");
   assert.ok((await feed()).error);
+});
+
+test("Pendaftaran terbatas dan antarmuka web",async(t)=>{
+ const {app,db}=await require("./index")(true);
+ const srv=app.listen(0);
+ process.env.INVITE_CODE="kode-tes";
+ t.after(async()=>{delete process.env.INVITE_CODE;srv.close();await db.close()});
+ const url="http://localhost:"+srv.address().port;
+ const html=await (await fetch(url)).text();
+ assert.ok(html.includes("Nojobless")&&!html.includes("Alya Pratiwi")&&!html.includes("Demo lokal"));
+ const register=invite=>fetch(url+"/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:"pengujian@example.org",name:"Pengujian",password:"testtest123",invite})});
+ assert.equal((await register("")).status,403);
+ assert.equal((await register("kode-tes")).status,200);
 });

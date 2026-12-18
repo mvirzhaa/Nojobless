@@ -26,3 +26,6 @@ CREATE TABLE IF NOT EXISTS presence (
  uid int PRIMARY KEY REFERENCES accounts, post int REFERENCES posts ON DELETE CASCADE,
  lat float8, lon float8, alt float8, accuracy float8, vertical float8, updated timestamptz DEFAULT now()
 );
+ALTER TABLE presence ADD COLUMN IF NOT EXISTS viewer int REFERENCES accounts;
+CREATE INDEX IF NOT EXISTS postowner ON posts(owner,expires);
+CREATE INDEX IF NOT EXISTS latestpresence ON presence(updated);

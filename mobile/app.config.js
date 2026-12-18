@@ -2,7 +2,7 @@ module.exports = {
   expo: {
     name: "Nojobless",
     slug: "nojobless",
-    version: "0.1.0",
+    version: "1.0.0",
     orientation: "portrait",
     android: {
       package: "id.nojobless.app",
