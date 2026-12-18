@@ -46,13 +46,12 @@ jobs:
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: npx expo prebuild --platform android --non-interactive
 
-      - name: Optimasi ukuran APK (khusus arm64-v8a + R8 minify)
+      - name: Optimasi ukuran APK (khusus arm64-v8a)
         run: |
           {
             echo ""
             echo "reactNativeArchitectures=arm64-v8a"
-            echo "android.enableProguardInReleaseBuilds=true"
-            echo "android.enableShrinkResourcesInReleaseBuilds=true"
+            echo "android.enableMinifyInReleaseBuilds=true"
           } >> android/gradle.properties
 
       - name: Build Release APK
@@ -108,11 +107,12 @@ jobs:
           export KS="$KS_PATH"
           export KSPASS="$KS_PASS"
           bash android-test/build.sh
-          ls -lh ../Nojobless.apk
+          cp ../Nojobless.apk Nojobless-hybrid.apk
+          ls -lh Nojobless-hybrid.apk
 
       - name: Upload Hybrid APK
         uses: actions/upload-artifact@v4
         with:
           name: nojobless-hybrid-apk
-          path: ../Nojobless.apk
+          path: Nojobless-hybrid.apk
           if-no-files-found: error
