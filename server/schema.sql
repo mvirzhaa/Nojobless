@@ -5,11 +5,14 @@ CREATE TABLE IF NOT EXISTS sessions (
  token text PRIMARY KEY, uid int REFERENCES accounts, expires timestamptz DEFAULT now()+interval '30 days'
 );
 CREATE TABLE IF NOT EXISTS posts (
- id serial PRIMARY KEY, owner int REFERENCES accounts, kind text NOT NULL CHECK(kind in ('Jasa','Butuh','Produk')),
+ id serial PRIMARY KEY, owner int REFERENCES accounts, kind text NOT NULL CHECK(kind in ('Jasa','Butuh','Produk','Tujuan')),
  title text NOT NULL, category text NOT NULL, detail text NOT NULL, price text NOT NULL,
  lat double precision NOT NULL, lon double precision NOT NULL, expires timestamptz DEFAULT now()+interval '24 hours',
  created timestamptz default now()
 );
+-- Pembaruan untuk database lama: izinkan jenis publikasi Tujuan.
+ALTER TABLE posts DROP CONSTRAINT IF EXISTS posts_kind_check;
+ALTER TABLE posts ADD CONSTRAINT posts_kind_check CHECK(kind in ('Jasa','Butuh','Produk','Tujuan'));
 CREATE INDEX IF NOT EXISTS expiry ON posts(expires);
 CREATE TABLE IF NOT EXISTS messages (
  id serial PRIMARY KEY, sender int REFERENCES accounts, recipient int REFERENCES accounts, body text NOT NULL,

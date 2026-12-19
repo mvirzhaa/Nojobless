@@ -18,7 +18,7 @@ const account = z.object({
 });
 const post = z.object({
   ...point,
-  kind: z.enum(["Jasa", "Butuh", "Produk"]),
+  kind: z.enum(["Jasa", "Butuh", "Produk", "Tujuan"]),
   title: str(60),
   category: str(40).toLowerCase(),
   detail: str(500),
@@ -181,7 +181,8 @@ async function build(db) {
     const p = fix.parse(b.pos);
     if (p.accuracy > 35) return [];
     return q(
-      `select ${fields},l.lat,l.lon,l.alt,l.accuracy,l.vertical,l.updated,
+      `select ${fields},(select g.title from posts g where g.owner=p.owner and g.kind='Tujuan' and g.expires>now() order by g.id desc limit 1) as goal,
+   l.lat,l.lon,l.alt,l.accuracy,l.vertical,l.updated,
    meters(l.lat,l.lon,$2,$3) as distance ${join} join presence l on l.post=p.id and l.uid=p.owner
    where ${visible} and (l.viewer is null or l.viewer=$1) and l.uid<>$1 and l.updated>now()-interval '15 seconds'
    and meters(l.lat,l.lon,$2,$3)<=100 order by distance limit 40`,

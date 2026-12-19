@@ -91,3 +91,24 @@ test("Pendaftaran terbatas dan antarmuka web",async(t)=>{
  assert.equal((await register("")).status,403);
  assert.equal((await register("kode-tes")).status,200);
 });
+
+test("Tujuan tampil sebagai label pada radar AR",async(t)=>{
+ const {app,db}=await require("./index")(true);
+ const srv=app.listen(0);
+ t.after(async()=>{srv.close();await db.close()});
+ const call=async(user,path,b={})=>(await fetch("http://localhost:"+srv.address().port+"/"+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+user?.token},body:JSON.stringify(b)})).json();
+ const reg=name=>call(null,"register",{name,email:name+"@example.org",password:"contoh123"});
+ const a=await reg("Dara"),b=await reg("Ardi");
+ const pos={lat:-6.56,lon:106.8,alt:200,vertical:4,accuracy:5};
+ const base={...pos,category:"Tukang kebun",detail:"-",price:"-"};
+ const goal=await call(a,"publish",{...base,kind:"Tujuan",title:"Menuju kampus UIKA",category:"Tujuan"});
+ assert.ok(goal.id,"publikasi Tujuan diterima");
+ const jasa=await call(a,"publish",{...base,kind:"Jasa",title:"Tukang kebun",detail:"Potong rumput",price:"Nego"});
+ assert.ok((await call(a,"live",{id:jasa.id,pos})).ok);
+ const radar=await call(b,"radar",{pos});
+ assert.equal(radar.length,1);
+ assert.equal(radar[0].kind,"Jasa");
+ assert.equal(radar[0].goal,"Menuju kampus UIKA");
+ await call(a,"remove",{id:goal.id});
+ assert.equal((await call(b,"radar",{pos}))[0].goal,null);
+});

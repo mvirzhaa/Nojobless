@@ -14,6 +14,10 @@ import {
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { gps, Camera, Icon, MapPanel, save, restore } from "./device";
 import { project } from "./geo";
+import { API_URL } from "./config";
+// Berbagi lokasi di latar belakang hanya tersedia pada APK Android (layanan native).
+const nativeShare = () =>
+  Platform.OS === "web" && !!globalThis.NativeNJ?.startShare;
 
 const ink = "#122f31",
   teal = "#007864",
@@ -26,7 +30,12 @@ const types = {
   Jasa: [teal, "briefcase", mint],
   Butuh: [orange, "search", "#ffeadb"],
   Produk: ["#6754be", "shopping-bag", "#eeeaff"],
+  Tujuan: ["#0b6fa4", "flag", "#dff0fb"],
 };
+const head = (p) =>
+  p.kind === "Tujuan"
+    ? "Tujuan"
+    : (p.kind === "Butuh" ? "Dicari" : p.kind) + " · " + p.category;
 const cats = [
   "Fotografer",
   "Tukang kebun",
@@ -146,7 +155,7 @@ function Card({ p, go }) {
       </V>
       <V style={[fill, { gap: 3 }]}>
         <T s={12} c={c} b>
-          {p.kind === "Butuh" ? "Dicari" : p.kind} · {p.category}
+          {head(p)}
         </T>
         <T b s={16} lines={2}>
           {p.title}
@@ -155,9 +164,11 @@ function Card({ p, go }) {
           {p.name}
           {p.distance != null ? "  •  ±" + Math.round(p.distance) + " m" : ""}
         </T>
-        <T s={13} b>
-          {p.price}
-        </T>
+        {p.price !== "-" && (
+          <T s={13} b>
+            {p.price}
+          </T>
+        )}
       </V>
       {I("chevron-right", muted, 17)}
     </P>
@@ -200,16 +211,7 @@ function Main() {
     [form, J] = state(blank),
     [err, E] = state(""),
     [busy, K] = state(false);
-  const [server, R] = state(
-      process.env.EXPO_PUBLIC_API_URL ||
-        globalThis.NativeNJ?.server?.() ||
-        (Platform.OS === "web" &&
-        !globalThis.NativeNJ &&
-        location.protocol === "https:"
-          ? location.origin + location.pathname.replace(/\/+$/, "")
-          : ""),
-    ),
-    [invite, code] = state(""),
+  const [invite, code] = state(""),
     [recipient, choose] = state(null),
     [name, N] = state(""),
     [email, Y] = state(""),
@@ -220,6 +222,8 @@ function Main() {
     [history, hist] = state([]);
   const me = user?.id,
     my = posts.filter((p) => p.owner === me),
+    goals = my.filter((p) => p.kind === "Tujuan"),
+    others = my.filter((p) => p.kind !== "Tujuan"),
     fixTime = useRef(0),
     scroll = useRef(),
     session = useRef(user);
@@ -263,10 +267,21 @@ function Main() {
   effect(() => {
     if (Platform.OS !== "web") return;
     window.njPause = () => {
-      L(null);
+      if (!nativeShare()) L(null);
       A(false);
     };
-    window.njResume = () => A(true);
+    window.njResume = () => {
+      A(true);
+      if (live && nativeShare() && !globalThis.NativeNJ.shareInfo()) L(null);
+    };
+    window.shareEnded = (why) => {
+      L(null);
+      if (why === "expired") E("Publikasi berakhir. Berbagi lokasi dimatikan.");
+      else if (why === "session") E("Sesi berakhir. Berbagi lokasi dimatikan.");
+      else if (why === "error")
+        E("Berbagi lokasi dihentikan karena terjadi kesalahan.");
+      else if (why?.startsWith("fail:")) E(why.slice(5));
+    };
     window.njBack = () => {
       if (!user) window.NativeNJ?.minimize();
       else if (screen !== "Sekitar") back();
@@ -288,8 +303,9 @@ function Main() {
     const controller = new AbortController(),
       timer = setTimeout(() => controller.abort(), 10000);
     try {
-      const host = who?.server || server.trim().replace(/\/+$/, "");
-      const res = await fetch(host + "/" + path, {
+      if (!/^https:\/\//i.test(API_URL))
+        throw Error("Alamat server belum dikonfigurasi pada aplikasi.");
+      const res = await fetch(API_URL + "/" + path, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -312,7 +328,7 @@ function Main() {
         e instanceof SyntaxError
       )
         throw Error(
-          "Tidak dapat menghubungi Nojobless. Periksa internet dan alamat HTTPS server.",
+          "Tidak dapat menghubungi Nojobless. Periksa koneksi internet Anda.",
         );
       throw e;
     } finally {
@@ -355,21 +371,19 @@ function Main() {
   effect(() => {
     restore()
       .then((u) => {
-        if (u && session.current === null) {
-          R(u.server);
+        if (u && u.server === API_URL && session.current === null)
           switchUser(u);
-        }
       })
       .catch(() => {});
     const visible = () => {
       A(!document.hidden);
-      if (document.hidden) L(null);
+      if (document.hidden && !nativeShare()) L(null);
     };
     if (Platform.OS === "web")
       document.addEventListener("visibilitychange", visible);
     const sub = AppState.addEventListener("change", (v) => {
       A(v === "active");
-      if (v !== "active") L(null);
+      if (v !== "active" && !nativeShare()) L(null);
     });
     return () => {
       sub.remove();
@@ -454,6 +468,18 @@ function Main() {
   }, [user, active, screen, !!pos]);
   effect(() => {
     if (!live) return;
+    if (nativeShare()) {
+      // Layanan Android mengirim posisi di latar belakang sampai dimatikan.
+      globalThis.NativeNJ.startShare(
+        API_URL,
+        user.token,
+        live.id,
+        live.viewer || 0,
+        user.id,
+        live.name || "",
+      );
+      return () => globalThis.NativeNJ.stopShare();
+    }
     let dead = false,
       timer;
     async function send() {
@@ -476,6 +502,19 @@ function Main() {
       api("stop").catch(() => {});
     };
   }, [live, user]);
+  effect(() => {
+    // Pulihkan status berbagi jika layanan latar belakang masih berjalan
+    // setelah aplikasi dibuka kembali.
+    if (!user || live || !nativeShare()) return;
+    let info = null;
+    try {
+      info = JSON.parse(globalThis.NativeNJ.shareInfo() || "null");
+    } catch {}
+    if (!info) return;
+    if (info.uid === user.id)
+      L({ id: info.id, viewer: info.viewer || null, name: info.name || undefined });
+    else globalThis.NativeNJ.stopShare();
+  }, [user]);
   const error = err && (
     <P
       onPress={() => E("")}
@@ -497,19 +536,9 @@ function Main() {
           {newUser ? "Buat akun" : "Masuk ke akun"}
         </T>
         <T c={muted}>
-          Gunakan alamat HTTPS resmi dari pengelola. Lokasi digunakan untuk
-          mencari publikasi terdekat saat aplikasi terbuka. Anda mengatur siapa
-          yang dapat melihat posisi langsung.
+          Lokasi digunakan untuk mencari publikasi terdekat saat aplikasi
+          terbuka. Anda mengatur siapa yang dapat melihat posisi langsung.
         </T>
-        <T b s={12} c={teal}>
-          SERVER NOJOBLESS
-        </T>
-        <Field
-          h="https://alamat-server"
-          v={server}
-          set={R}
-          autoCapitalize="none"
-        />
         {newUser && <Field h="Nama tampilan" v={name} set={N} />}
         <Field
           h="Email"
@@ -537,19 +566,14 @@ function Main() {
           label={busy ? "Menghubungkan…" : newUser ? "Daftar" : "Masuk"}
           go={() =>
             run(async () => {
-              if (
-                !/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?\/?$/i.test(server.trim())
-              )
-                throw Error("Masukkan URL HTTPS server.");
               const u = await api(newUser ? "register" : "login", {
                 name,
                 email,
                 password: pw,
                 invite,
               });
-              globalThis.NativeNJ?.remember?.(server.trim());
               code("");
-              switchUser({ ...u, server: server.trim().replace(/\/+$/, "") });
+              switchUser({ ...u, server: API_URL });
             })
           }
         />
@@ -720,7 +744,7 @@ function Main() {
           style={{ backgroundColor: mint, padding: 10 }}
         >
           <T c={teal} b s={13}>
-            AR aktif · {live.name || "Semua dalam 100 m"} · Ketuk untuk berhenti
+            AR aktif · {live.name || "Semua dalam 100 m"} · Ketuk untuk mematikan
           </T>
         </P>
       )}
@@ -854,39 +878,57 @@ function Main() {
                     Jasa: "Tawarkan keahlian Anda.",
                     Butuh: "Cari bantuan dari warga sekitar.",
                     Produk: "Tawarkan produk untuk dijual.",
+                    Tujuan:
+                      "Tampilkan tujuan Anda pada label AR, misalnya menuju kampus atau mencari relawan.",
                   }[form.kind]
                 }
               </T>
-              <T b>Kategori</T>
-              <Chips
-                list={cats}
-                value={form.category}
-                change={(category) => J({ ...form, category })}
-              />
-              {form.category === "Lainnya" && (
-                <Field
-                  v={form.custom}
-                  set={(custom) => J({ ...form, custom })}
-                  h="Tulis nama kategori yang spesifik"
-                  maxLength={40}
-                />
+              {form.kind !== "Tujuan" && (
+                <>
+                  <T b>Kategori</T>
+                  <Chips
+                    list={cats}
+                    value={form.category}
+                    change={(category) => J({ ...form, category })}
+                  />
+                  {form.category === "Lainnya" && (
+                    <Field
+                      v={form.custom}
+                      set={(custom) => J({ ...form, custom })}
+                      h="Tulis nama kategori yang spesifik"
+                      maxLength={40}
+                    />
+                  )}
+                </>
               )}
-              {["title", "price", "detail"].map((k, i) => (
-                <Field
-                  key={k}
-                  v={form[k]}
-                  set={(v) => J({ ...form, [k]: v })}
-                  maxLength={[60, 50, 500][i]}
-                  multiline={i === 2}
-                  h={
-                    [
-                      "Judul publikasi",
-                      "Harga atau anggaran, misalnya Nego",
-                      "Jelaskan kebutuhan atau penawaran Anda",
-                    ][i]
-                  }
-                />
-              ))}
+              {["title", "price", "detail"]
+                .filter((k) => form.kind !== "Tujuan" || k !== "price")
+                .map((k) => {
+                  const i = ["title", "price", "detail"].indexOf(k),
+                    goal = form.kind === "Tujuan";
+                  return (
+                    <Field
+                      key={k}
+                      v={form[k]}
+                      set={(v) => J({ ...form, [k]: v })}
+                      maxLength={[60, 50, 500][i]}
+                      multiline={i === 2}
+                      h={
+                        goal
+                          ? [
+                              "Tujuan Anda, misalnya Menuju kampus UIKA",
+                              "",
+                              "Keterangan tambahan (boleh dikosongkan)",
+                            ][i]
+                          : [
+                              "Judul publikasi",
+                              "Harga atau anggaran, misalnya Nego",
+                              "Jelaskan kebutuhan atau penawaran Anda",
+                            ][i]
+                      }
+                    />
+                  );
+                })}
               <T c={muted}>
                 Tampil 24 jam di sekitar titik pemasangan. Server menyimpan
                 koordinat GPS dan peta publik membulatkannya. Berbagi lokasi
@@ -897,23 +939,29 @@ function Main() {
                 label={busy ? "Menyimpan…" : "Terbitkan di sekitar saya"}
                 go={() =>
                   run(async () => {
-                    const category =
-                      form.category === "Lainnya"
-                        ? form.custom.trim()
-                        : form.category;
+                    const goal = form.kind === "Tujuan",
+                      category = goal
+                        ? "Tujuan"
+                        : form.category === "Lainnya"
+                          ? form.custom.trim()
+                          : form.category,
+                      price = goal ? "-" : form.price,
+                      detail = goal ? form.detail.trim() || "-" : form.detail;
                     if (!category) throw Error("Isi nama kategori.");
                     if (
                       !form.title.trim() ||
-                      !form.detail.trim() ||
-                      !form.price.trim()
+                      !detail.trim() ||
+                      !price.trim()
                     )
-                      throw Error("Lengkapi semua kolom.");
+                      throw Error(
+                        goal ? "Isi tujuan Anda." : "Lengkapi semua kolom.",
+                      );
 
                     if (!fresh() || fresh().accuracy > 100)
                       throw Error(
                         "Tunggu GPS hingga akurasi lebih baik dari 100 m.",
                       );
-                    await api("publish", { ...form, category, ...fresh() });
+                    await api("publish", { ...form, category, price, detail, ...fresh() });
                     await feed();
 
                     J(blank);
@@ -929,7 +977,6 @@ function Main() {
                 <T s={23} b>
                   {user.name}
                 </T>
-                <T c={muted}>{user.server.split("#")[0]}</T>
                 {user && (
                   <Btn
                     label="Keluar"
@@ -954,14 +1001,35 @@ function Main() {
                 />
               )}
               <T b s={18}>
+                Tujuan saya
+              </T>
+              <T c={muted}>
+                Label tujuan tampil pada AR bagi pengguna yang memindai Anda
+                dalam 100 m. Berlaku 24 jam.
+              </T>
+              {goals.length ? (
+                cards(goals)
+              ) : (
+                <T c={muted}>Belum ada tujuan aktif.</T>
+              )}
+              <Btn
+                light
+                icon="flag"
+                label={goals.length ? "Ganti atau tambah tujuan" : "Atur tujuan"}
+                go={() => {
+                  J({ ...blank, kind: "Tujuan" });
+                  go("Pasang");
+                }}
+              />
+              <T b s={18}>
                 Publikasi saya
               </T>
               <T c={muted}>
                 Pilih publikasi untuk mengaktifkan tampilan AR atau
                 menghapusnya.
               </T>
-              {my.length ? (
-                cards(my)
+              {others.length ? (
+                cards(others)
               ) : (
                 <Btn light label="Buat publikasi" go={() => go("Pasang")} />
               )}
@@ -1002,15 +1070,17 @@ function Main() {
             <>
               <V style={box}>
                 <T b c={types[item.kind][0]}>
-                  {item.kind} · {item.category}
+                  {head(item)}
                 </T>
                 <T b s={25}>
                   {item.title}
                 </T>
-                <T s={17} b>
-                  {item.price}
-                </T>
-                <T s={16}>{item.detail}</T>
+                {item.price !== "-" && (
+                  <T s={17} b>
+                    {item.price}
+                  </T>
+                )}
+                {item.detail !== "-" && <T s={16}>{item.detail}</T>}
                 <T c={muted}>
                   {item.name}{" "}
                   {item.distance != null
@@ -1021,10 +1091,9 @@ function Main() {
               {item.owner === me ? (
                 <>
                   <T c={muted}>
-                    Saat berbagi, penerima dalam 100 m bisa melihat koordinat
-                    presisi dan ketinggian HP. GPS bisa dipalsukan. Berbagi
-                    berhenti saat aplikasi ditinggalkan. Sinyal kedaluwarsa
-                    dalam 15 detik.
+                    {nativeShare()
+                      ? "Saat aktif, penerima dalam 100 m bisa melihat koordinat presisi dan ketinggian HP, juga saat layar mati. Berbagi tetap berjalan di latar belakang dengan notifikasi sampai Anda mematikannya. GPS bisa dipalsukan."
+                      : "Saat berbagi, penerima dalam 100 m bisa melihat koordinat presisi dan ketinggian HP. GPS bisa dipalsukan. Berbagi berhenti saat aplikasi ditinggalkan. Sinyal kedaluwarsa dalam 15 detik."}
                   </T>
                   {!live && (
                     <>
@@ -1055,8 +1124,8 @@ function Main() {
                       icon="radio"
                       label={
                         live?.id === item.id
-                          ? "Hentikan berbagi"
-                          : "Bagikan lokasi langsung untuk AR"
+                          ? "Matikan: tidak dapat dipindai"
+                          : "Aktifkan: dapat dipindai AR"
                       }
                       go={() =>
                         !live && !recipient ? E("Pilih penerima lokasi terlebih dahulu.") : L(
@@ -1171,8 +1240,14 @@ function Radar({ pos, people, detail, active }) {
                 {Math.round(p.accuracy)} m
               </T>
               <T>
+                {p.kind === "Tujuan" ? "Tujuan: " : ""}
                 {p.title} · {new Date(p.updated).toLocaleTimeString()}
               </T>
+              {!!p.goal && p.kind !== "Tujuan" && (
+                <T c={types.Tujuan[0]} b>
+                  Tujuan: {p.goal}
+                </T>
+              )}
             </P>
           ))}
         </Scroll>
@@ -1213,7 +1288,7 @@ function Radar({ pos, people, detail, active }) {
               onPress={() => detail(p)}
               style={{
                 position: "absolute",
-                top: Math.max(0, pt.y - 65),
+                top: Math.max(0, pt.y - (p.goal && p.kind !== "Tujuan" ? 82 : 65)),
                 left: Math.max(0, Math.min(size.width - 168, pt.x - 84)),
                 width: 168,
                 alignItems: "center",
@@ -1230,9 +1305,16 @@ function Radar({ pos, people, detail, active }) {
                 <T lines={1} b c={teal}>
                   {p.kind === "Jasa"
                     ? p.category.charAt(0).toUpperCase() + p.category.slice(1)
-                    : p.title}{" "}
+                    : p.kind === "Tujuan"
+                      ? "Tujuan: " + p.title
+                      : p.title}{" "}
                   ›
                 </T>
+                {!!p.goal && p.kind !== "Tujuan" && (
+                  <T lines={1} s={12} b c={types.Tujuan[0]}>
+                    Tujuan: {p.goal}
+                  </T>
+                )}
                 <T lines={1} s={12}>
                   {p.name} · {Math.round(p.distance)} m
                 </T>

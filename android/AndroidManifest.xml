@@ -1,11 +1,17 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="id.nojobless.live" android:versionCode="10" android:versionName="1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="id.nojobless.live" android:versionCode="11" android:versionName="1.1">
 <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
 <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
 <uses-permission android:name="android.permission.CAMERA"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+<uses-permission android:name="android.permission.WAKE_LOCK"/>
 <uses-feature android:name="android.hardware.camera" android:required="false"/>
 <application android:allowBackup="false" android:usesCleartextTraffic="false" android:icon="@drawable/logo" android:label="Nojobless Live" android:theme="@android:style/Theme.Material.Light.NoActionBar">
 <activity android:name=".Main" android:exported="true" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-</activity></application></manifest>
+</activity>
+<service android:name=".ShareService" android:exported="false" android:foregroundServiceType="location"/>
+</application></manifest>

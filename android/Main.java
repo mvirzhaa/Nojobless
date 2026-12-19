@@ -6,6 +6,8 @@ import android.location.*;
 import android.hardware.*;
 import android.view.*;
 import android.Manifest.permission;
+import android.content.Intent;
+import org.json.JSONObject;
 import java.util.Arrays;
 public class Main extends Activity implements SensorEventListener,LocationListener {
  static final String HOST="https://app.nojobless.invalid";
@@ -15,9 +17,13 @@ public class Main extends Activity implements SensorEventListener,LocationListen
  boolean gps,moving,foreground;
  long tick;
  float declination;
+ static volatile Main current;
+ Intent pending;
+ static void ended(String why){Main m=current;if(m!=null)m.runOnUiThread(()->m.js("window.shareEnded?.("+JSONObject.quote(why)+")"));}
  void js(String src){if(web!=null)web.evaluateJavascript(src,null);}
  public void onCreate(Bundle b){
   super.onCreate(b);
+  current=this;
   locations=(LocationManager)getSystemService(LOCATION_SERVICE);
   sensors=(SensorManager)getSystemService(SENSOR_SERVICE);
   web=new WebView(this);
@@ -64,10 +70,30 @@ public class Main extends Activity implements SensorEventListener,LocationListen
   });}
   @JavascriptInterface public void stopGPS(){runOnUiThread(()->{gps=false;locations.removeUpdates(Main.this);});}
   @JavascriptInterface public void motion(boolean on){runOnUiThread(()->{moving=on;update();});}
+  // Berbagi lokasi langsung di latar belakang (layanan Android) sampai dimatikan.
+  @JavascriptInterface public void startShare(String url,String token,int post,int viewer,int user,String name){runOnUiThread(()->{
+   if(url==null||!url.startsWith("https://")||token==null||token.isEmpty()||post<=0){ended("fail:Data berbagi tidak valid.");return;}
+   if(checkSelfPermission(permission.ACCESS_FINE_LOCATION)!=0){ended("fail:Izinkan lokasi presisi lalu coba lagi.");return;}
+   pending=new Intent(Main.this,ShareService.class).putExtra("url",url).putExtra("token",token).putExtra("post",post).putExtra("viewer",viewer).putExtra("uid",user).putExtra("name",name==null?"":name);
+   if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(permission.POST_NOTIFICATIONS)!=0)requestPermissions(new String[]{permission.POST_NOTIFICATIONS},30);
+   else launch();
+  });}
+  @JavascriptInterface public void stopShare(){runOnUiThread(()->{ShareService s=ShareService.instance;if(s!=null)s.finish("off");});}
+  @JavascriptInterface public String shareInfo(){
+   if(!ShareService.running)return "";
+   try{return new JSONObject().put("id",ShareService.post).put("viewer",ShareService.viewer).put("uid",ShareService.uid).put("name",ShareService.label).toString();}
+   catch(Exception e){return "";}
+  }
+ }
+ void launch(){
+  Intent i=pending;pending=null;
+  if(i==null)return;
+  try{startForegroundService(i);}catch(Exception e){ended("fail:Tidak dapat memulai berbagi latar belakang.");}
  }
  public void onRequestPermissionsResult(int code,String[] perms,int[] status){
   super.onRequestPermissionsResult(code,perms,status);
   if(code==20)js("window.camNJ?.()");
+  if(code==30){if(checkSelfPermission(permission.POST_NOTIFICATIONS)==0)launch();else{pending=null;ended("fail:Izinkan notifikasi agar berbagi latar belakang dapat dimatikan.");}}
   if(code==10&&checkSelfPermission(permission.ACCESS_FINE_LOCATION)!=0)js("window.gpsFail?.('Izinkan lokasi presisi lalu masuk kembali.')");
   update();
  }
@@ -107,6 +133,7 @@ public class Main extends Activity implements SensorEventListener,LocationListen
   }
   js("window.poseNJ?.("+Arrays.toString(m)+")");
  }
+ protected void onDestroy(){if(current==this)current=null;super.onDestroy();}
  protected void onStop(){js("window.njPause?.()");super.onStop();}
  protected void onPause(){foreground=false;update();web.onPause();super.onPause();}
  protected void onResume(){super.onResume();foreground=true;web.onResume();js("window.njResume?.()");update();}
