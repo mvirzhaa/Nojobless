@@ -15,12 +15,17 @@ export const restore = async () => null;
 const bridge = window.NativeNJ;
 export async function gps(cb, fail) {
   if (bridge) {
-    window.gotFix = cb;
+    // Setiap pemanggilan punya handler sendiri. Pembersihan lama tidak boleh mematikan GPS milik pemanggilan baru.
+    const handler = (p) => cb(p);
+    window.gotFix = handler;
     window.gpsFail = fail;
     bridge.startGPS();
     return () => {
-      window.gotFix = null;
-      bridge.stopGPS();
+      if (window.gotFix === handler) {
+        window.gotFix = null;
+        window.gpsFail = null;
+        bridge.stopGPS();
+      }
     };
   }
   const id = navigator.geolocation.watchPosition(
@@ -92,6 +97,11 @@ export function Camera({ onMatrix }) {
       }
     }
     window.camNJ = start;
+    window.camDenied = () =>
+      !ended &&
+      set(
+        "Izin kamera belum aktif. Buka Pengaturan HP, Aplikasi, Nojobless Live, Izin, Kamera, pilih Izinkan, lalu buka Pindai lagi.",
+      );
     if (bridge) bridge.camera();
     else start();
     return () => {
@@ -100,6 +110,7 @@ export function Camera({ onMatrix }) {
       window.removeEventListener("deviceorientation", pose);
       window.poseNJ = null;
       window.camNJ = null;
+      window.camDenied = null;
       bridge?.motion(false);
       stream?.getTracks().forEach((t) => t.stop());
     };

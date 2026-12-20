@@ -14,8 +14,9 @@ public class Main extends Activity implements SensorEventListener,LocationListen
  WebView web;
  LocationManager locations;
  SensorManager sensors;
- boolean gps,moving,foreground;
- long tick;
+ boolean gps,moving,foreground,stopped,sensing,listening,camAsked,gpsAsked;
+ long tick,lastFixAt;
+ Location lastFix;
  float declination;
  static volatile Main current;
  Intent pending;
@@ -60,13 +61,21 @@ public class Main extends Activity implements SensorEventListener,LocationListen
   @JavascriptInterface public void remember(String url){if(url.startsWith("https://"))getSharedPreferences("nj",0).edit().putString("server",url).apply();}
   @JavascriptInterface public void minimize(){runOnUiThread(()->moveTaskToBack(true));}
   @JavascriptInterface public void camera(){runOnUiThread(()->{
-   if(checkSelfPermission(permission.CAMERA)!=0)requestPermissions(new String[]{permission.CAMERA},20);
-   else js("window.camNJ?.()");
+   if(checkSelfPermission(permission.CAMERA)==0)js("window.camNJ?.()");
+   else if(camAsked&&!shouldShowRequestPermissionRationale(permission.CAMERA))js("window.camDenied?.()");
+   else{camAsked=true;requestPermissions(new String[]{permission.CAMERA},20);}
   });}
   @JavascriptInterface public void startGPS(){runOnUiThread(()->{
    gps=true;
-   if(checkSelfPermission(permission.ACCESS_FINE_LOCATION)!=0)requestPermissions(new String[]{permission.ACCESS_FINE_LOCATION,permission.ACCESS_COARSE_LOCATION},10);
-   else update();
+   if(checkSelfPermission(permission.ACCESS_FINE_LOCATION)!=0){
+    if(gpsAsked&&!shouldShowRequestPermissionRationale(permission.ACCESS_FINE_LOCATION))
+     gpsFail("Izin lokasi presisi belum aktif. Buka Pengaturan HP, Aplikasi, Nojobless Live, Izin, Lokasi, lalu pilih Izinkan dan nyalakan Gunakan lokasi presisi.");
+    else{gpsAsked=true;requestPermissions(new String[]{permission.ACCESS_FINE_LOCATION,permission.ACCESS_COARSE_LOCATION},10);}
+   }else{
+    update();
+    Location l=lastFix;
+    if(l!=null&&ageMs(l)<=15000)deliver(l);
+   }
   });}
   @JavascriptInterface public void stopGPS(){runOnUiThread(()->{gps=false;locations.removeUpdates(Main.this);});}
   @JavascriptInterface public void motion(boolean on){runOnUiThread(()->{moving=on;update();});}
@@ -92,27 +101,61 @@ public class Main extends Activity implements SensorEventListener,LocationListen
  }
  public void onRequestPermissionsResult(int code,String[] perms,int[] status){
   super.onRequestPermissionsResult(code,perms,status);
-  if(code==20)js("window.camNJ?.()");
+  if(code==20)js(checkSelfPermission(permission.CAMERA)==0?"window.camNJ?.()":"window.camDenied?.()");
   if(code==30){if(checkSelfPermission(permission.POST_NOTIFICATIONS)==0)launch();else{pending=null;ended("fail:Izinkan notifikasi agar berbagi latar belakang dapat dimatikan.");}}
-  if(code==10&&checkSelfPermission(permission.ACCESS_FINE_LOCATION)!=0)js("window.gpsFail?.('Izinkan lokasi presisi lalu masuk kembali.')");
+  if(code==10&&checkSelfPermission(permission.ACCESS_FINE_LOCATION)!=0)gpsFail("Izinkan lokasi presisi (bukan hanya perkiraan) lalu buka kembali aplikasi.");
   update();
  }
+ void gpsFail(String m){js("window.gpsFail?.("+JSONObject.quote(m)+")");}
+ // Idempoten: hanya mendaftar atau melepas bila keadaan benar-benar berubah, agar GPS tidak mati-hidup.
  void update(){
-  sensors.unregisterListener(this);
-  locations.removeUpdates(this);
-  if(!foreground)return;
-  if(moving)sensors.registerListener(this,sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR),SensorManager.SENSOR_DELAY_GAME);
-  if(gps&&checkSelfPermission(permission.ACCESS_FINE_LOCATION)==0){
-   for(String provider:new String[]{"gps","network"})if(locations.getAllProviders().contains(provider))
-    locations.requestLocationUpdates(provider,1500,0,this);
-  }
+  boolean wantMotion=foreground&&moving;
+  if(wantMotion&&!sensing){
+   sensors.registerListener(this,sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR),SensorManager.SENSOR_DELAY_GAME);
+   sensing=true;
+  }else if(!wantMotion&&sensing){sensors.unregisterListener(this);sensing=false;}
+  boolean wantGps=foreground&&gps&&checkSelfPermission(permission.ACCESS_FINE_LOCATION)==0;
+  if(wantGps&&!listening){
+   listening=true;lastFixAt=0;
+   try{
+    for(String provider:providers())locations.requestLocationUpdates(provider,1500,0,this,Looper.getMainLooper());
+    for(String provider:providers()){Location l=locations.getLastKnownLocation(provider);if(l!=null&&ageMs(l)<=30000)onLocationChanged(l);}
+   }catch(SecurityException|IllegalArgumentException e){listening=false;gpsFail("Tidak dapat membaca lokasi: "+e.getMessage());}
+   if(!locations.isLocationEnabled())gpsFail("Layanan Lokasi di HP mati. Nyalakan Lokasi di panel cepat atau Pengaturan.");
+   web.postDelayed(()->{
+    if(listening&&lastFixAt==0)gpsFail("Belum ada sinyal lokasi. Coba di area terbuka dan pastikan Lokasi menyala. Penyedia: "+describeProviders());
+   },12000);
+  }else if(!wantGps&&listening){listening=false;locations.removeUpdates(this);}
+ }
+ java.util.List<String> providers(){
+  java.util.List<String> r=new java.util.ArrayList<>();
+  java.util.List<String> all=locations.getAllProviders();
+  for(String p:new String[]{"gps","network","fused"})if(all.contains(p))r.add(p);
+  return r;
+ }
+ String describeProviders(){
+  StringBuilder b=new StringBuilder();
+  for(String p:providers())b.append(p).append(locations.isProviderEnabled(p)?"=aktif ":"=mati ");
+  return b.length()==0?"tidak ada":b.toString().trim();
+ }
+ // Usia fix dalam ms. Sebagian HP memberi elapsedRealtimeNanos 0 pada penyedia jaringan, jadi tidak boleh dianggap basi.
+ static long ageMs(Location p){
+  long e=p.getElapsedRealtimeNanos();
+  if(e>0)return (SystemClock.elapsedRealtimeNanos()-e)/1000000L;
+  long t=p.getTime();
+  if(t>0)return Math.max(0,System.currentTimeMillis()-t);
+  return 0;
  }
  long lastGps;
  public void onLocationChanged(Location p){
-  if((SystemClock.elapsedRealtimeNanos()-p.getElapsedRealtimeNanos())>15000000000L)return;
+  if(ageMs(p)>15000)return;
   long now=SystemClock.elapsedRealtime();
-  if(p.getProvider().equals("gps"))lastGps=now;
+  if("gps".equals(p.getProvider()))lastGps=now;
   else if(lastGps>0&&now-lastGps<9000)return;
+  deliver(p);
+ }
+ void deliver(Location p){
+  lastFix=p;lastFixAt=SystemClock.elapsedRealtime();
   declination=new GeomagneticField((float)p.getLatitude(),(float)p.getLongitude(),(float)p.getAltitude(),System.currentTimeMillis()).getDeclination();
   js("window.gotFix?.({lat:"+p.getLatitude()+",lon:"+p.getLongitude()+",accuracy:"+p.getAccuracy()+",alt:"+(p.hasAltitude()?p.getAltitude():"null")+",vertical:"+(p.hasVerticalAccuracy()?p.getVerticalAccuracyMeters():"null")+"})");
  }
@@ -134,8 +177,9 @@ public class Main extends Activity implements SensorEventListener,LocationListen
   js("window.poseNJ?.("+Arrays.toString(m)+")");
  }
  protected void onDestroy(){if(current==this)current=null;super.onDestroy();}
- protected void onStop(){js("window.njPause?.()");super.onStop();}
- protected void onPause(){foreground=false;update();web.onPause();super.onPause();}
- protected void onResume(){super.onResume();foreground=true;web.onResume();js("window.njResume?.()");update();}
+ // Jeda hanya saat aplikasi benar-benar tidak terlihat (onStop). Dialog izin hanya memanggil onPause,
+ // sehingga tidak lagi memicu siklus unmount kamera dan restart GPS.
+ protected void onStop(){stopped=true;js("window.njPause?.()");foreground=false;update();web.onPause();super.onStop();}
+ protected void onResume(){super.onResume();foreground=true;web.onResume();if(stopped){stopped=false;js("window.njResume?.()");}update();}
  public void onBackPressed(){js("window.njBack?.()");}
 }

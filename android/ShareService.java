@@ -59,7 +59,7 @@ public class ShareService extends Service implements LocationListener {
   lock.acquire();
   locations=(LocationManager)getSystemService(LOCATION_SERVICE);
   try{
-   for(String provider:new String[]{"gps","network"})if(locations.getAllProviders().contains(provider))
+   for(String provider:new String[]{"gps","network","fused"})if(locations.getAllProviders().contains(provider))
     locations.requestLocationUpdates(provider,1500,0,this,Looper.getMainLooper());
   }catch(SecurityException e){finish("fail:Izinkan lokasi presisi lalu coba lagi.");return START_NOT_STICKY;}
   sender=new Thread(()->{
@@ -76,7 +76,7 @@ public class ShareService extends Service implements LocationListener {
   return START_NOT_STICKY;
  }
 
- static long age(Location p){return SystemClock.elapsedRealtimeNanos()-p.getElapsedRealtimeNanos();}
+ static long age(Location p){long e=p.getElapsedRealtimeNanos();return e>0?SystemClock.elapsedRealtimeNanos()-e:0;}
 
  Location best(){
   Location g=gpsFix,n=netFix;

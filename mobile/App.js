@@ -400,9 +400,10 @@ function Main() {
         if (!dead) {
           G(p);
           fixTime.current = Date.now();
+          E((m) => (m && m.startsWith("Belum ada sinyal") ? "" : m));
         }
       },
-      () => !dead && E("Aktifkan lokasi dan izin GPS."),
+      (m) => !dead && E(typeof m === "string" && m ? m : "Aktifkan lokasi dan izin GPS."),
     )
       .then((s) => (dead ? s() : (stop = s)))
       .catch((e) => !dead && E(e.message));
